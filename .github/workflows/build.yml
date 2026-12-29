@@ -20,6 +20,22 @@ jobs:
       - run: npx cap add android
       - name: Izin alarm tepat waktu
         run: sed -i 's|<application|<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <application|' android/app/src/main/AndroidManifest.xml
+      - name: Suara alarm
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          cat > /tmp/nada.py <<'PY'
+          import wave, struct, math
+          for nama, f in {'bel': (880, 660), 'digital': (1200, 1200), 'lembut': (523, 659)}.items():
+              w = wave.open(f'android/app/src/main/res/raw/{nama}.wav', 'wb')
+              w.setparams((1, 2, 22050, 0, 'NONE', ''))
+              for i in range(22050 * 8):
+                  t = i / 22050
+                  amp = 20000 if t % 0.5 < 0.3 else 0
+                  w.writeframes(struct.pack('<h', int(amp * math.sin(2 * math.pi * f[int(t * 2) % 2] * t))))
+          PY
+          python3 /tmp/nada.py
+          if [ -f suara.mp3 ]; then cp suara.mp3 android/app/src/main/res/raw/; fi
+
       - name: Pasang ikon
         run: |
           res=android/app/src/main/res
