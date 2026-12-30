@@ -1,0 +1,47 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: unzip -n -j catatan-fai-apk*.zip
+      - run: mkdir www && cp index.html www/
+      - run: npm install
+      - run: npx cap add android
+      - name: Izin alarm tepat waktu
+        run: sed -i 's|<application|<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <application|' android/app/src/main/AndroidManifest.xml
+      - name: Suara alarm
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          cat > /tmp/nada.py <<'PY'
+          import wave, struct, math
+          for nama, f in {'bel': (880, 660), 'digital': (1200, 1200), 'lembut': (523, 659)}.items():
+              w = wave.open(f'android/app/src/main/res/raw/{nama}.wav', 'wb')
+              w.setparams((1, 2, 22050, 0, 'NONE', ''))
+              for i in range(22050 * 8):
+                  t = i / 22050
+                  amp = 20000 if t % 0.5 < 0.3 else 0
+                  w.writeframes(struct.pack('<h', int(amp * math.sin(2 * math.pi * f[int(t * 2) % 2] * t))))
+          PY
+          python3 /tmp/nada.py
+          if [ -f suara.mp3 ]; then cp suara.mp3 android/app/src/main/res/raw/; fi
+      - name: Pasang ikon
+        run: |
+          res=android/app/src/main/res
+          rm -rf $res/mipmap-anydpi-v26
+          for d in $res/mipmap-*; do cp icon-512.png $d/ic_launcher.png; cp icon-512.png $d/ic_launcher_round.png; done
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CatatanFai-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
