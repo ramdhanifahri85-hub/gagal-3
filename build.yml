@@ -14,7 +14,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: unzip -n -j catatan-fai-baru-apk*.zip
+      - run: unzip -n -j catatan-fai-apk-baru*.zip
       - run: mkdir www && cp index.html www/
       - run: npm install
       - run: npx cap add android
